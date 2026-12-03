@@ -1,0 +1,25 @@
+:root {
+  --color-background: #F8F6F0;
+  --color-surface: #FFFFFF;
+  --color-cream: #E9E1D4;
+  --color-accent: #B18A69;
+  --color-brown: #704B36;
+  --color-text: #292723;
+  --color-muted: #81796F;
+  --color-border: #E5DED3;
+
+  --font-heading: "Fraunces", serif;
+  --font-body: "Inter", sans-serif;
+
+  --container-width: 1280px;
+  --header-height: 84px;
+
+  --radius-small: 8px;
+  --radius-medium: 16px;
+  --radius-large: 24px;
+
+  --shadow-soft: 0 12px 40px rgba(41, 39, 35, 0.07);
+
+  --transition-fast: 0.25s ease;
+  --transition-smooth: 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -1,0 +1,161 @@
+.featured-themes {
+  background: #e9e1d4;
+  padding: 85px 7%;
+}
+
+.featured-themes-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.themes-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 30px;
+  margin-bottom: 40px;
+}
+
+.themes-label {
+  display: block;
+  margin-bottom: 12px;
+  color: #b18a69;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.themes-heading h2 {
+  margin: 0;
+  color: #292723;
+  font-family: var(--font-heading);
+  font-size: clamp(30px, 3.5vw, 42px);
+  font-weight: 500;
+}
+
+.themes-heading p {
+  max-width: 330px;
+  margin: 0;
+  color: #817b72;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.themes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.theme-card {
+  display: block;
+  overflow: hidden;
+  background: #f8f6f0;
+  color: #292723;
+  text-decoration: none;
+  transition: transform 0.35s ease;
+}
+
+.theme-card:hover {
+  transform: translateY(-6px);
+}
+
+.theme-image {
+  position: relative;
+  height: 270px;
+  overflow: hidden;
+  background: #d8cfc1;
+}
+
+.theme-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  transition: transform 0.5s ease;
+}
+
+.theme-card:hover .theme-image img {
+  transform: scale(1.04);
+}
+
+.theme-number {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  color: #f8f6f0;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 0 1px 5px #292723;
+}
+
+.theme-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 22px 24px;
+}
+
+.theme-subtitle {
+  color: #b18a69;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.theme-content h3 {
+  margin: 8px 0 0;
+  font-family: var(--font-heading);
+  font-size: 23px;
+  font-weight: 500;
+}
+
+.theme-explore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #d8cfc1;
+  border-radius: 50%;
+  color: #704b36;
+  transition: all 0.3s ease;
+}
+
+.theme-card:hover .theme-explore {
+  background: #292723;
+  color: #f8f6f0;
+  border-color: #292723;
+}
+
+@media (max-width: 768px) {
+  .featured-themes {
+    padding: 65px 6%;
+  }
+
+  .themes-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .theme-image {
+    height: 220px;
+  }
+}
+
+@media (max-width: 480px) {
+  .themes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .theme-image {
+    height: 240px;
+  }
+
+  .theme-content h3 {
+    font-size: 20px;
+  }
+}

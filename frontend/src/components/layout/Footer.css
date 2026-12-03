@@ -1,0 +1,133 @@
+
+.site-footer {
+  background: #292723;
+  color: #f8f6f0;
+  padding: 55px 7% 22px;
+}
+
+/* Nội dung chính */
+.footer-main {
+  display: grid;
+  grid-template-columns: 1.6fr 0.8fr 1fr;
+  gap: 70px;
+  padding-bottom: 45px;
+}
+
+/* Thương hiệu */
+.footer-logo {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.footer-logo img {
+  width: 43px;
+  height: 43px;
+  object-fit: contain;
+}
+
+.footer-logo span {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.footer-brand > p {
+  max-width: 330px;
+  margin-top: 20px;
+  color: #bdb5a9;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+/* Các cột liên kết */
+.footer-links,
+.footer-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.footer-links h3,
+.footer-info h3 {
+  margin: 5px 0 20px;
+  color: #c5a17e;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.footer-links a {
+  margin-bottom: 13px;
+  color: #d8d1c7;
+  font-size: 12px;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.footer-links a:hover {
+  color: #c5a17e;
+}
+
+.footer-info p {
+  margin: 0 0 12px;
+  color: #d8d1c7;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Dòng bản quyền */
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(248, 246, 240, 0.15);
+}
+
+.footer-bottom p,
+.footer-bottom span {
+  margin: 0;
+  color: #a9a195;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+  .site-footer {
+    padding: 45px 5% 20px;
+  }
+
+  .footer-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 35px;
+  }
+
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Điện thoại */
+@media (max-width: 480px) {
+  .footer-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 20px;
+  }
+
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+
+  .footer-logo span {
+    font-size: 12px;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}

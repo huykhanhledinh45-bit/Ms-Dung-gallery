@@ -1,0 +1,303 @@
+
+.featured-section {
+  overflow: hidden;
+  background: #f8f6f0;
+  padding-top: 65px;
+  padding-bottom: 75px;
+}
+
+/* TIÊU ĐỀ */
+
+.featured-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 30px;
+  margin-bottom: 35px;
+}
+
+.featured-label {
+  display: block;
+  margin-bottom: 12px;
+  color: #b18a69;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.featured-heading h2 {
+  margin: 0;
+  color: #292723;
+  font-family: var(--font-heading);
+  font-size: clamp(30px, 3.5vw, 42px);
+  font-weight: 500;
+}
+
+.featured-heading p {
+  max-width: 330px;
+  margin: 0;
+  color: #817b72;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* SLIDER */
+
+.artwork-slider {
+  width: 100%;
+  overflow: hidden;
+  padding: 85px 0 90px;
+}
+
+.artwork-slider-track {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  width: max-content;
+  animation: artworkInfinite 20s linear infinite !important;
+  will-change: transform;
+}
+
+/* HAI NHÓM ẢNH */
+
+.artwork-slider-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 24px;
+  padding-right: 24px;
+}
+
+/* THẺ TRANH */
+
+.artwork-card {
+  flex: 0 0 300px;
+  width: 300px;
+  transition: transform 0.4s ease;
+}
+
+/* ĐƯỜNG CONG CẦU VỒNG */
+
+.artwork-slider-group .artwork-card:nth-child(1) {
+  transform: translateY(72px) rotate(-8deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(2) {
+  transform: translateY(48px) rotate(-6deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(3) {
+  transform: translateY(28px) rotate(-4deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(4) {
+  transform: translateY(12px) rotate(-2deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(5) {
+  transform: translateY(0) rotate(-1deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(6),
+.artwork-slider-group .artwork-card:nth-child(7) {
+  transform: translateY(-8px);
+}
+
+.artwork-slider-group .artwork-card:nth-child(8) {
+  transform: translateY(0) rotate(1deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(9) {
+  transform: translateY(12px) rotate(2deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(10) {
+  transform: translateY(28px) rotate(4deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(11) {
+  transform: translateY(48px) rotate(6deg);
+}
+
+.artwork-slider-group .artwork-card:nth-child(12) {
+  transform: translateY(72px) rotate(8deg);
+}
+
+/* KHUNG TRANH VÀNG */
+
+.artwork-image {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300px;
+  height: 300px;
+  padding: 13px;
+  overflow: hidden;
+  border: 5px solid #c49a45;
+  background: #fffdf8;
+  box-shadow:
+    0 0 0 2px #e8d29d,
+    0 8px 18px rgba(41, 39, 35, 0.13),
+    0 18px 35px rgba(41, 39, 35, 0.08);
+  cursor: pointer;
+}
+
+.artwork-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 1px solid #e5dccb;
+}
+
+/* ẨN TÊN TÁC PHẨM */
+
+.artwork-info {
+  display: none;
+}
+
+/* ANIMATION */
+
+@keyframes artworkInfinite {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* TABLET */
+
+@media (max-width: 768px) {
+  .featured-section {
+    padding-top: 55px;
+    padding-bottom: 55px;
+  }
+
+  .featured-heading {
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+
+  .featured-heading p {
+    max-width: 250px;
+    font-size: 12px;
+  }
+
+  .artwork-slider {
+    padding: 65px 0 70px;
+  }
+
+  .artwork-slider-group {
+    gap: 16px;
+    padding-right: 16px;
+  }
+
+  .artwork-card {
+    flex-basis: 260px;
+    width: 260px;
+  }
+
+  .artwork-image {
+    width: 260px;
+    height: 260px;
+    padding: 11px;
+    border-width: 4px;
+  }
+
+  .artwork-slider-track {
+    animation-duration: 24s !important;
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(1),
+  .artwork-slider-group .artwork-card:nth-child(12) {
+    transform: translateY(50px) rotate(7deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(2),
+  .artwork-slider-group .artwork-card:nth-child(11) {
+    transform: translateY(32px) rotate(5deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(3),
+  .artwork-slider-group .artwork-card:nth-child(10) {
+    transform: translateY(18px) rotate(3deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(4),
+  .artwork-slider-group .artwork-card:nth-child(9) {
+    transform: translateY(5px) rotate(2deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(5),
+  .artwork-slider-group .artwork-card:nth-child(6),
+  .artwork-slider-group .artwork-card:nth-child(7),
+  .artwork-slider-group .artwork-card:nth-child(8) {
+    transform: translateY(-5px);
+  }
+}
+
+/* ĐIỆN THOẠI */
+
+@media (max-width: 480px) {
+  .featured-heading {
+    display: block;
+  }
+
+  .featured-heading p {
+    margin-top: 12px;
+  }
+
+  .artwork-slider {
+    padding: 45px 0 55px;
+  }
+
+  .artwork-slider-group {
+    gap: 14px;
+    padding-right: 14px;
+  }
+
+  .artwork-card {
+    flex-basis: 235px;
+    width: 235px;
+  }
+
+  .artwork-image {
+    width: 235px;
+    height: 235px;
+    padding: 9px;
+    border-width: 4px;
+  }
+
+  .artwork-slider-track {
+    animation-duration: 28s !important;
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(1),
+  .artwork-slider-group .artwork-card:nth-child(12) {
+    transform: translateY(35px) rotate(6deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(2),
+  .artwork-slider-group .artwork-card:nth-child(11) {
+    transform: translateY(22px) rotate(4deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(3),
+  .artwork-slider-group .artwork-card:nth-child(10) {
+    transform: translateY(10px) rotate(2deg);
+  }
+
+  .artwork-slider-group .artwork-card:nth-child(4),
+  .artwork-slider-group .artwork-card:nth-child(5),
+  .artwork-slider-group .artwork-card:nth-child(6),
+  .artwork-slider-group .artwork-card:nth-child(7),
+  .artwork-slider-group .artwork-card:nth-child(8),
+  .artwork-slider-group .artwork-card:nth-child(9) {
+    transform: translateY(0);
+  }
+}
