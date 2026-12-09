@@ -1,12 +1,14 @@
-# DATABASE DESIGN — MS DUNG GALLERY
+# DATABASE DESIGN — HUỲNH TẤN PHÁT GALLERY
 
 ## 1. GENERAL INFORMATION
 
-Database: PostgreSQL
+Database: Supabase PostgreSQL.
 
-ORM: Prisma
+The active backend accesses application tables with the Supabase JavaScript
+client. PostgreSQL sessions use `pg` and `connect-pg-simple`. The active
+backend does not use Prisma.
 
-The initial database contains three main entities:
+The current API expects these tables:
 
 1. User
 2. Artwork
@@ -22,16 +24,9 @@ Purpose:
 
 Store registered user accounts.
 
-Fields:
-
-| Field | Type | Rules |
-|---|---|---|
-| id | UUID | Primary key |
-| fullName | VARCHAR(100) | Required |
-| email | VARCHAR(255) | Required, unique |
-| passwordHash | VARCHAR(255) | Required |
-| createdAt | TIMESTAMP | Automatically generated |
-| updatedAt | TIMESTAMP | Automatically updated |
+Columns read by the active login route: `id`, `name`, `email`,
+`password_hash`, and `role`. The route expects teacher accounts to have
+`role = 'teacher'`.
 
 Requirements:
 
@@ -49,26 +44,10 @@ Purpose:
 
 Store the themes used to organize artwork.
 
-Fields:
+Columns used by the active APIs: `id`, `name`, and `subtitle`. Theme IDs are
+strings; the current UI uses `fashion`, `bookcover`, `stilllife`, and `free`.
 
-| Field | Type | Rules |
-|---|---|---|
-| id | UUID | Primary key |
-| name | VARCHAR(100) | Required |
-| slug | VARCHAR(120) | Required, unique |
-| description | TEXT | Optional |
-| coverImage | VARCHAR(500) | Optional |
-| isFeatured | BOOLEAN | Default false |
-| createdAt | TIMESTAMP | Automatically generated |
-| updatedAt | TIMESTAMP | Automatically updated |
-
-Initial theme suggestions:
-
-- Nature
-- Culture
-- Creativity
-
-These are initial suggestions and can be changed with project approval.
+These are the IDs used by the current public theme set.
 
 ---
 
@@ -78,26 +57,15 @@ Purpose:
 
 Store artwork information displayed in the gallery.
 
-Fields:
-
-| Field | Type | Rules |
-|---|---|---|
-| id | UUID | Primary key |
-| title | VARCHAR(200) | Required |
-| description | TEXT | Optional |
-| imageUrl | VARCHAR(500) | Required |
-| artistName | VARCHAR(100) | Optional |
-| themeId | UUID | Foreign key |
-| isFeatured | BOOLEAN | Default false |
-| createdAt | TIMESTAMP | Automatically generated |
-| updatedAt | TIMESTAMP | Automatically updated |
+Columns used by the active APIs: `id`, `title`, `author`, `theme_id`, `image`,
+`created_at`, and `updated_at`. The image column stores a path in the public
+`artworks` Storage bucket; responses derive the public image URL.
 
 Requirements:
 
 - Each artwork belongs to one theme.
 - One theme can contain multiple artworks.
-- Featured artworks are selected using isFeatured.
-- The homepage displays a maximum of three featured artworks.
+- The gallery API currently returns all matching records; it has no pagination.
 - Artwork information must not be fabricated or presented as authentic student submissions.
 - Placeholder images and sample data must be clearly identified.
 
@@ -123,50 +91,40 @@ There is no requirement to connect user accounts with artwork submissions.
 
 ## 6. DATA MANAGEMENT SCOPE
 
-The initial project only requires:
+Current application behavior includes:
 
-- User registration.
-- User login.
-- User logout.
-- Reading artwork information.
-- Reading theme information.
+- Teacher login and logout; public registration is disabled.
+- Public reading of artworks and themes.
+- Teacher-only creation, update, and deletion of artworks and themes.
+- Teacher-only resource-library operations.
 
-The approved Dashboard feature also stores teacher-resource metadata in the
-existing SQLite database. Resource files remain on disk under
-`backend/uploads/resources/`; metadata records retain the original filename,
-relative path, MIME type, byte size, optional class, and creation time.
-Resource endpoints are teacher-only. This addition does not reset or replace
-`gallery.db`.
+Teacher-resource metadata is stored in the Supabase `resources` table. The
+active API uses `id`, `title`, `original_name`, `relative_path`, `mime_type`,
+`size_bytes`, `school_class`, `storage_path`, and `created_at`. Files are
+stored in the Supabase Storage bucket named `resources`; the API creates
+short-lived signed URLs after checking the teacher session. The actual
+production bucket privacy policy has not been verified.
 
-Do not implement:
-
-- Admin features beyond the approved teacher resource library.
-- Artwork upload management.
-- Artwork editing.
-- Artwork deletion.
-- User roles and permissions.
-- Comments or ratings.
-- Payment or point systems.
-
-Artwork and theme records can be inserted through database seed data.
-
-The initial public API only needs read access to artwork and theme records.
+Do not add unrelated account, comments, ratings, payment, or point-system
+features without approval.
 
 ---
 
-## 7. PRISMA REQUIREMENTS
+## 7. SUPABASE AND SESSION STORAGE
 
-Use Prisma ORM to:
+The active implementation:
 
-- Define database models.
-- Create migrations.
-- Connect to PostgreSQL.
-- Query database records.
-- Seed initial theme and artwork data.
+- Uses the Supabase client for application table and Storage operations.
+- Uses a PostgreSQL connection pool for the `user_sessions` session store.
+- Uses the already-existing `public.user_sessions` table. Automatic table
+  creation is disabled in the active server.
 
-Keep Prisma schema consistent with the database structure described above.
-
-Do not create unnecessary models.
+The exact live Supabase schema, constraints, row-level security policies,
+bucket privacy settings, and production record counts have not been verified
+by the source repository alone. A read-only check on 2026-12-08 confirmed the
+table and current record counts; the live findings are reported in the
+deployment handoff. Do not run migration or seed scripts against production
+without explicit approval.
 
 ---
 
@@ -176,22 +134,19 @@ Do not create unnecessary models.
 - Use environment variables for database credentials.
 - Never commit .env files.
 - Validate data before database operations.
-- Use Prisma safely to avoid unsafe raw SQL queries.
+- Keep server credentials in backend environment variables only.
 - Do not expose sensitive database fields through API responses.
 
 ---
 
 ## 9. DATABASE IMPLEMENTATION ORDER
 
-1. Configure PostgreSQL connection.
-2. Initialize Prisma.
-3. Create User model.
-4. Create Theme model.
-5. Create Artwork model.
-6. Create database migration.
-7. Create initial seed data.
-8. Test database queries.
-9. Connect the backend APIs.
+1. Configure `DATABASE_URL`, `PGSSL_CA`, `SUPABASE_URL`, and
+   `SUPABASE_SECRET_KEY`. Production PostgreSQL connections require the
+   Supabase CA certificate for TLS verification.
+2. Verify the existing database schema and Storage bucket policies without
+   changing production data.
+3. Check backend API connectivity and session persistence.
 
 ---
 

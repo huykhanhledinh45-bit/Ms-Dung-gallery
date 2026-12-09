@@ -1,8 +1,8 @@
-# MS DUNG GALLERY
+# HUỲNH TẤN PHÁT GALLERY
 
 **Bảo tàng Nghệ thuật học đường**
 
-Ms Dung Gallery là một website triển lãm nghệ thuật trực tuyến dành cho các tác phẩm sáng tạo của học sinh.
+Huỳnh Tấn Phát Gallery là một website triển lãm nghệ thuật trực tuyến dành cho các tác phẩm sáng tạo của học sinh.
 
 Dự án hướng đến việc xây dựng một không gian trưng bày nghệ thuật hiện đại, tinh tế và dễ sử dụng.
 
@@ -15,9 +15,10 @@ Website cung cấp các chức năng chính:
 - Trang chủ giới thiệu triển lãm.
 - Phòng tranh trưng bày tác phẩm.
 - Trang chủ đề phân loại tác phẩm.
-- Trang xem chi tiết từng tác phẩm.
-- Đăng ký tài khoản.
-- Đăng nhập và đăng xuất.
+- Đăng nhập/đăng xuất dành cho giáo viên.
+- Dashboard quản lý tác phẩm, chủ đề và học liệu giáo viên.
+- Học liệu được lưu trong Supabase Storage và được backend truy cập bằng URL
+  có chữ ký; chính sách privacy của bucket production chưa được xác minh.
 
 Mục tiêu là tạo ra trải nghiệm tham quan một phòng triển lãm nghệ thuật trực tuyến.
 
@@ -40,11 +41,12 @@ Mục tiêu là tạo ra trải nghiệm tham quan một phòng triển lãm ngh
 
 ### Database
 - PostgreSQL
-- Prisma ORM
+- Supabase PostgreSQL
+- Supabase Storage
 
 ### Authentication
 - bcrypt
-- HTTP-only session cookies
+- HTTP-only session cookies lưu trong PostgreSQL
 
 ### Development Tools
 - Git
@@ -82,7 +84,7 @@ Install the following software before running the project:
 
 - Node.js
 - npm
-- PostgreSQL
+- Supabase project credentials (PostgreSQL and Storage)
 - Git
 
 Check Node.js and npm:
@@ -121,15 +123,15 @@ npm install
 
 Create a `.env` file inside the backend directory.
 
-Configure the required variables according to `.env.example`.
+Configure the required variables according to `backend/.env.example`.
 
 Never publish real credentials or secrets.
 
-### Step 5: Configure the database
+### Step 5: Configure Supabase
 
-Create a PostgreSQL database.
-
-Run Prisma migrations and seed data after the backend has been configured.
+Use the existing Supabase project and its configured PostgreSQL database and
+Storage buckets. Do not run migrations, seed scripts, or data-transfer scripts
+against the production project without explicit approval.
 
 ---
 
@@ -153,9 +155,39 @@ npm run dev
 
 Open the frontend development URL shown by Vite in the terminal.
 
+The frontend reads `VITE_API_URL` at build time. If it is unset, local
+development uses `http://localhost:5000`.
+
 ---
 
-## 7. PROJECT DOCUMENTATION
+## 7. PRODUCTION DEPLOYMENT
+
+The root `render.yaml` prepares two separate Render services:
+
+- Backend: Node web service rooted at `backend`, with health check
+  `/api/health`.
+- Frontend: Vite static site rooted at `frontend`, with a rewrite for
+  React Router routes.
+
+Set `VITE_API_URL` to the deployed backend URL when configuring the Render
+static site. Set `CLIENT_URL` to the exact public frontend origin(s) in the
+backend service; multiple origins can be comma-separated. Configure
+`DATABASE_URL`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` only in the backend
+environment. Set `PGSSL_CA` there to the PostgreSQL CA certificate downloaded
+from the Supabase Database Settings; production refuses to connect without
+certificate verification. Never put server credentials in frontend variables.
+
+The custom domain has not been registered or connected yet. Do not enter DNS
+records until Render displays the current required values for the deployed
+services. Adding `render.yaml` does not create or deploy services by itself.
+The backend service is explicitly set to Render's `free` plan, and the
+blueprint does not create a Render database. Check current Render and Supabase
+usage limits before deploying; bandwidth, overages, or a changed plan can
+still incur charges.
+
+---
+
+## 8. PROJECT DOCUMENTATION
 
 Read these documents before making changes:
 
@@ -168,7 +200,7 @@ Read these documents before making changes:
 
 ---
 
-## 8. DEVELOPMENT PRINCIPLES
+## 9. DEVELOPMENT PRINCIPLES
 
 - Follow the approved project layout.
 - Keep frontend and backend responsibilities separate.
@@ -181,14 +213,11 @@ Read these documents before making changes:
 
 ---
 
-## 9. PROJECT STATUS
+## 10. PROJECT STATUS
 
-Current phase: Project planning and documentation.
+The application has working frontend and backend code. Production deployment
+is prepared but has not been performed or verified against public URLs.
 
-Implementation status will be updated as development progresses.
-
----
-
-## 10. PROJECT GOAL
+## 11. PROJECT GOAL
 
 Create a polished, responsive, and accessible online art gallery that presents student creativity through a refined digital exhibition experience.

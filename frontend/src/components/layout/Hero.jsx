@@ -10,7 +10,7 @@ function Hero() {
         <div className="hero-topline">
           <div className="hero-brand">
             <span className="hero-brand-dot"></span>
-            MS DUNG GALLERY
+            HUỲNH TẤN PHÁT GALLERY
           </div>
           <span className="hero-edition">KHÔNG GIAN NGHỆ THUẬT HỌC ĐƯỜNG · 2026</span>
         </div>

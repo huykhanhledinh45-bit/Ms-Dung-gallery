@@ -1,15 +1,11 @@
 
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const db = require("../config/database");
+const supabase = require("../config/supabase");
 
 const router = express.Router();
 
 const REMEMBER_LOGIN_DURATION = 30 * 24 * 60 * 60 * 1000;
-
-const findUserByEmail = db.prepare(`
-  SELECT * FROM users WHERE email = ?
-`);
 
 function getSessionUser(req) {
   return req.session?.user || null;
@@ -23,7 +19,7 @@ router.post("/register", (req, res) => {
   });
 });
 
-// ĐĂNG NHẬP GIÁO VIÊN
+// ĐĂNG NHẬP GIÁO VIÊN BẰNG SUPABASE
 router.post("/login", async (req, res, next) => {
   try {
     const { email, password, rememberMe } = req.body;
@@ -38,7 +34,16 @@ router.post("/login", async (req, res, next) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const user = findUserByEmail.get(cleanEmail);
+
+    const { data: user, error } = await supabase
+      .from("users")
+      .select("id, name, email, password_hash, role")
+      .eq("email", cleanEmail)
+      .maybeSingle();
+
+    if (error) {
+      return next(error);
+    }
 
     if (!user || user.role !== "teacher") {
       return res.status(401).json({
@@ -71,7 +76,6 @@ router.post("/login", async (req, res, next) => {
       if (rememberMe === true) {
         req.session.cookie.maxAge = REMEMBER_LOGIN_DURATION;
       } else {
-        // Không ghi nhớ: cookie chỉ tồn tại trong phiên trình duyệt
         req.session.cookie.maxAge = null;
         req.session.cookie.expires = false;
       }

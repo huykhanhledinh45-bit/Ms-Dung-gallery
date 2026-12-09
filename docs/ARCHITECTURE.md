@@ -1,8 +1,8 @@
-# ARCHITECTURE — MS DUNG GALLERY
+# ARCHITECTURE — HUỲNH TẤN PHÁT GALLERY
 
 ## 1. OVERVIEW
 
-Ms Dung Gallery uses a separated frontend and backend architecture.
+Huỳnh Tấn Phát Gallery uses a separated frontend and backend architecture.
 
 The application consists of three main layers:
 
@@ -30,18 +30,13 @@ Communication between frontend and backend happens through HTTP APIs using JSON.
               EXPRESS SERVER
                 BACKEND
                       |
-              ----------------
-              |              |
-              v              v
-        AUTHENTICATION    ARTWORK DATA
-              |              |
-              --------+-----
-                      |
-                      v
-                 PRISMA ORM
-                      |
-                      v
-                 POSTGRESQL
+              ----------------------------
+              |                          |
+              v                          v
+       SUPABASE CLIENT              PG SESSION STORE
+              |                          |
+              v                          v
+       SUPABASE STORAGE            POSTGRESQL
 ```
 
 ---
@@ -127,7 +122,13 @@ Technology:
 - Node.js.
 - Express.js.
 - JavaScript.
-- Prisma ORM.
+- Supabase JavaScript client.
+- PostgreSQL session store (`connect-pg-simple`).
+
+The active server uses Supabase-backed routes for accounts, artworks, themes,
+and teacher resources. Session persistence uses a PostgreSQL connection pool.
+The older SQLite implementation remains in backup files and is not mounted by
+the active `server.js`.
 
 Responsibilities:
 
@@ -185,9 +186,10 @@ backend/
 
 ## 5. DATABASE ARCHITECTURE
 
-Database: PostgreSQL.
+Database: Supabase PostgreSQL.
 
-ORM: Prisma.
+Artwork, theme, user, and resource APIs use the Supabase JavaScript client.
+Express sessions use `pg` and `connect-pg-simple`.
 
 Initial entities:
 
@@ -248,7 +250,7 @@ Base URL:
 
 Development:
 
-`http://localhost:3000/api`
+`http://localhost:5000/api`
 
 Production:
 
@@ -260,9 +262,9 @@ Communication format:
 - Response: JSON.
 - Content-Type: application/json.
 
-Frontend must communicate with the backend through the centralized API service.
-
-Do not hardcode API URLs throughout multiple components.
+Frontend API calls read `VITE_API_URL` where configured; local development
+falls back to `http://localhost:5000`. The current frontend does not use a
+single shared API client for all requests.
 
 ---
 
@@ -270,15 +272,8 @@ Do not hardcode API URLs throughout multiple components.
 
 Authentication is handled entirely by the backend.
 
-Registration flow:
-
-1. User submits registration form.
-2. Frontend sends registration request.
-3. Backend validates the input.
-4. Backend checks whether the email already exists.
-5. Backend hashes the password.
-6. Backend stores the account.
-7. Backend returns an appropriate response.
+Public registration is disabled in the active backend. Teacher accounts must
+be provisioned through the approved administrative process.
 
 Login flow:
 
@@ -308,7 +303,9 @@ Use environment variables for:
 - PORT
 - DATABASE_URL
 - SESSION_SECRET
-- FRONTEND_URL
+- CLIENT_URL (comma-separated allowed frontend origins)
+- SUPABASE_URL
+- SUPABASE_SECRET_KEY
 - NODE_ENV
 
 Rules:

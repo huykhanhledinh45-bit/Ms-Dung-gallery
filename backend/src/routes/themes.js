@@ -1,12 +1,12 @@
 
 const express = require("express");
-const db = require("../config/database");
+const supabase = require("../config/supabase");
 const requireTeacher = require("../middleware/requireTeacher");
 
 const router = express.Router();
 
 // Tạo ID từ tên chủ đề
-function createThemeId(name) {
+async function createThemeId(name) {
   let base = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -21,174 +21,221 @@ function createThemeId(name) {
   let id = base;
   let count = 1;
 
-  while (db.prepare("SELECT id FROM themes WHERE id = ?").get(id)) {
+  while (true) {
+    const { data, error } = await supabase
+      .from("themes")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return id;
+
     id = `${base}-${count}`;
     count++;
   }
-
-  return id;
 }
 
-// GET: Lấy danh sách chủ đề
-router.get("/", (req, res) => {
-  const themes = db.prepare(`
-    SELECT
-      themes.id,
-      themes.name,
-      themes.subtitle,
-      COUNT(artworks.id) AS artworkCount
-    FROM themes
-    LEFT JOIN artworks ON artworks.theme_id = themes.id
-    GROUP BY themes.id
-    ORDER BY themes.rowid ASC
-  `).all();
+// Lấy danh sách chủ đề kèm số tác phẩm
+async function getThemes() {
+  const { data: themes, error: themeError } = await supabase
+    .from("themes")
+    .select("id, name, subtitle");
 
-  res.json({ themes });
-});
+  if (themeError) throw themeError;
 
-// POST: Thêm chủ đề
-router.post("/", requireTeacher, (req, res) => {
-  const { name, subtitle } = req.body;
+  const { data: artworks, error: artworkError } = await supabase
+    .from("artworks")
+    .select("theme_id");
 
+  if (artworkError) throw artworkError;
+
+  return themes.map((theme) => ({
+    ...theme,
+    artworkCount: artworks.filter(
+      (artwork) => artwork.theme_id === theme.id
+    ).length
+  }));
+}
+
+// Kiểm tra dữ liệu
+function validateTheme(name, subtitle) {
   if (
     typeof name !== "string" ||
     typeof subtitle !== "string" ||
     !name.trim() ||
     !subtitle.trim()
   ) {
-    return res.status(400).json({
-      message: "Vui lòng nhập đầy đủ tên chủ đề và tên tiếng Anh."
-    });
+    return "Vui lòng nhập đầy đủ tên chủ đề và tên tiếng Anh.";
   }
 
   if (name.trim().length > 100 || subtitle.trim().length > 100) {
-    return res.status(400).json({
-      message: "Tên chủ đề không được vượt quá 100 ký tự."
-    });
+    return "Tên chủ đề không được vượt quá 100 ký tự.";
   }
 
-  const id = createThemeId(name.trim());
+  return null;
+}
 
+// GET: Lấy danh sách chủ đề
+router.get("/", async (req, res, next) => {
   try {
-    db.prepare(`
-      INSERT INTO themes (id, name, subtitle)
-      VALUES (?, ?, ?)
-    `).run(id, name.trim(), subtitle.trim());
+    const themes = await getThemes();
 
-    const theme = db.prepare(`
-      SELECT id, name, subtitle
-      FROM themes
-      WHERE id = ?
-    `).get(id);
+    res.json({ themes });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST: Thêm chủ đề
+router.post("/", requireTeacher, async (req, res, next) => {
+  try {
+    const { name, subtitle } = req.body;
+
+    const validationError = validateTheme(name, subtitle);
+
+    if (validationError) {
+      return res.status(400).json({
+        message: validationError
+      });
+    }
+
+    const cleanName = name.trim();
+    const cleanSubtitle = subtitle.trim();
+
+    const id = await createThemeId(cleanName);
+
+    const { data: theme, error } = await supabase
+      .from("themes")
+      .insert({
+        id,
+        name: cleanName,
+        subtitle: cleanSubtitle
+      })
+      .select("id, name, subtitle")
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        return res.status(409).json({
+          message: "Tên chủ đề này đã tồn tại."
+        });
+      }
+
+      throw error;
+    }
 
     res.status(201).json({
       message: "Thêm chủ đề thành công.",
       theme
     });
   } catch (error) {
-    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
-      return res.status(409).json({
-        message: "Tên chủ đề này đã tồn tại."
-      });
-    }
-
-    throw error;
+    next(error);
   }
 });
 
 // PUT: Đổi tên chủ đề
-router.put("/:id", requireTeacher, (req, res) => {
-  const { id } = req.params;
-  const { name, subtitle } = req.body;
-
-  if (
-    typeof name !== "string" ||
-    typeof subtitle !== "string" ||
-    !name.trim() ||
-    !subtitle.trim()
-  ) {
-    return res.status(400).json({
-      message: "Vui lòng nhập đầy đủ tên chủ đề và tên tiếng Anh."
-    });
-  }
-
-  if (name.trim().length > 100 || subtitle.trim().length > 100) {
-    return res.status(400).json({
-      message: "Tên chủ đề không được vượt quá 100 ký tự."
-    });
-  }
-
-  const existingTheme = db.prepare(
-    "SELECT id FROM themes WHERE id = ?"
-  ).get(id);
-
-  if (!existingTheme) {
-    return res.status(404).json({
-      message: "Không tìm thấy chủ đề."
-    });
-  }
-
+router.put("/:id", requireTeacher, async (req, res, next) => {
   try {
-    db.prepare(`
-      UPDATE themes
-      SET name = ?, subtitle = ?
-      WHERE id = ?
-    `).run(name.trim(), subtitle.trim(), id);
+    const { id } = req.params;
+    const { name, subtitle } = req.body;
 
-    const theme = db.prepare(`
-      SELECT id, name, subtitle
-      FROM themes
-      WHERE id = ?
-    `).get(id);
+    const validationError = validateTheme(name, subtitle);
+
+    if (validationError) {
+      return res.status(400).json({
+        message: validationError
+      });
+    }
+
+    const { data: existingTheme, error: findError } = await supabase
+      .from("themes")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (findError) throw findError;
+
+    if (!existingTheme) {
+      return res.status(404).json({
+        message: "Không tìm thấy chủ đề."
+      });
+    }
+
+    const { data: theme, error } = await supabase
+      .from("themes")
+      .update({
+        name: name.trim(),
+        subtitle: subtitle.trim()
+      })
+      .eq("id", id)
+      .select("id, name, subtitle")
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        return res.status(409).json({
+          message: "Tên chủ đề này đã tồn tại."
+        });
+      }
+
+      throw error;
+    }
 
     res.json({
       message: "Cập nhật chủ đề thành công.",
       theme
     });
   } catch (error) {
-    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
-      return res.status(409).json({
-        message: "Tên chủ đề này đã tồn tại."
-      });
-    }
-
-    throw error;
+    next(error);
   }
 });
 
 // DELETE: Xóa chủ đề
-router.delete("/:id", requireTeacher, (req, res) => {
-  const { id } = req.params;
+router.delete("/:id", requireTeacher, async (req, res, next) => {
+  try {
+    const { id } = req.params;
 
-  const theme = db.prepare(
-    "SELECT id FROM themes WHERE id = ?"
-  ).get(id);
+    const { data: theme, error: findError } = await supabase
+      .from("themes")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
 
-  if (!theme) {
-    return res.status(404).json({
-      message: "Không tìm thấy chủ đề."
+    if (findError) throw findError;
+
+    if (!theme) {
+      return res.status(404).json({
+        message: "Không tìm thấy chủ đề."
+      });
+    }
+
+    const { count, error: countError } = await supabase
+      .from("artworks")
+      .select("id", { count: "exact", head: true })
+      .eq("theme_id", id);
+
+    if (countError) throw countError;
+
+    if (count > 0) {
+      return res.status(409).json({
+        message: `Chủ đề này đang có ${count} tác phẩm. Hãy chuyển hoặc xóa các tác phẩm trước khi xóa chủ đề.`
+      });
+    }
+
+    const { error } = await supabase
+      .from("themes")
+      .delete()
+      .eq("id", id);
+
+    if (error) throw error;
+
+    res.json({
+      message: "Xóa chủ đề thành công."
     });
+  } catch (error) {
+    next(error);
   }
-
-  const artworkCount = db.prepare(`
-    SELECT COUNT(*) AS count
-    FROM artworks
-    WHERE theme_id = ?
-  `).get(id).count;
-
-  if (artworkCount > 0) {
-    return res.status(409).json({
-      message: `Chủ đề này đang có ${artworkCount} tác phẩm. Hãy chuyển hoặc xóa các tác phẩm trước khi xóa chủ đề.`
-    });
-  }
-
-  db.prepare(
-    "DELETE FROM themes WHERE id = ?"
-  ).run(id);
-
-  res.json({
-    message: "Xóa chủ đề thành công."
-  });
 });
 
 module.exports = router;

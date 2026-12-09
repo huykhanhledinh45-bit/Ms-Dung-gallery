@@ -134,26 +134,28 @@ function DashboardPage() {
 
   const currentPage = navigation.find((item) => item.id === activePage);
 
-  // Lấy tác phẩm từ SQLite
+  // Lấy tác phẩm từ API
+  async function fetchArtworks() {
+    const response = await fetch(`${API_URL}/api/artworks`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    const data = await readResponse(response);
+
+    return (data.artworks || []).map((artwork) => ({
+      ...artwork,
+      image: getImageUrl(artwork.imageUrl || artwork.image),
+      imageAlt: artwork.title,
+    }));
+  }
+
   async function loadArtworks() {
     setArtworksLoading(true);
     setArtworkError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/artworks`, {
-        method: "GET",
-        credentials: "include",
-      });
-
-      const data = await readResponse(response);
-
-      setArtworkList(
-        (data.artworks || []).map((artwork) => ({
-          ...artwork,
-          image: getImageUrl(artwork.imageUrl || artwork.image),
-          imageAlt: artwork.title,
-        }))
-      );
+      setArtworkList(await fetchArtworks());
     } catch (error) {
       setArtworkError(error.message);
     } finally {
@@ -161,20 +163,22 @@ function DashboardPage() {
     }
   }
 
-  // Lấy chủ đề từ SQLite
+  async function fetchThemes() {
+    const response = await fetch(`${API_URL}/api/themes`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    const data = await readResponse(response);
+    return data.themes || [];
+  }
+
   async function loadThemes() {
     setThemesLoading(true);
     setThemeError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/themes`, {
-        method: "GET",
-        credentials: "include",
-      });
-
-      const data = await readResponse(response);
-
-      setThemeList(data.themes || []);
+      setThemeList(await fetchThemes());
     } catch (error) {
       setThemeError(error.message);
     } finally {
@@ -182,16 +186,20 @@ function DashboardPage() {
     }
   }
 
+  async function fetchResources() {
+    const response = await fetch(`${API_URL}/api/resources`, {
+      credentials: "include",
+    });
+    const data = await readResponse(response);
+    return data.resources || [];
+  }
+
   async function loadResources() {
     setResourcesLoading(true);
     setResourcesError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/resources`, {
-        credentials: "include",
-      });
-      const data = await readResponse(response);
-      setResources(data.resources || []);
+      setResources(await fetchResources());
     } catch (error) {
       setResourcesError(error.message);
     } finally {
@@ -200,9 +208,44 @@ function DashboardPage() {
   }
 
   useEffect(() => {
-    loadArtworks();
-    loadThemes();
-    loadResources();
+    let active = true;
+
+    fetchArtworks()
+      .then((artworks) => {
+        if (active) setArtworkList(artworks);
+      })
+      .catch((error) => {
+        if (active) setArtworkError(error.message);
+      })
+      .finally(() => {
+        if (active) setArtworksLoading(false);
+      });
+
+    fetchThemes()
+      .then((themes) => {
+        if (active) setThemeList(themes);
+      })
+      .catch((error) => {
+        if (active) setThemeError(error.message);
+      })
+      .finally(() => {
+        if (active) setThemesLoading(false);
+      });
+
+    fetchResources()
+      .then((items) => {
+        if (active) setResources(items);
+      })
+      .catch((error) => {
+        if (active) setResourcesError(error.message);
+      })
+      .finally(() => {
+        if (active) setResourcesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -1272,9 +1315,14 @@ function DashboardPage() {
                       )}
                     </p>
                     <small title={resource.relativePath}>{folderPath}</small>
+                    {!resource.available && (
+                      <small className="admin-resource-unavailable">
+                        Chưa có trên máy chủ · Chỉ còn bản lưu cục bộ
+                      </small>
+                    )}
                   </div>
 
-                  {canPreview && (
+                  {resource.available && canPreview && (
                     <button
                       className="admin-resource-action"
                       type="button"
@@ -1286,21 +1334,38 @@ function DashboardPage() {
                     </button>
                   )}
 
-                  <a
-                    className="admin-resource-download"
-                    href={`${API_URL}${resource.downloadUrl}`}
-                    aria-label={`Tải ${resource.title}`}
-                    title="Tải xuống"
-                  >
-                    <Download size={18} />
-                  </a>
+                  {resource.available ? (
+                    <a
+                      className="admin-resource-download"
+                      href={`${API_URL}${resource.downloadUrl}`}
+                      aria-label={`Tải ${resource.title}`}
+                      title="Tải xuống"
+                    >
+                      <Download size={18} />
+                    </a>
+                  ) : (
+                    <button
+                      className="admin-resource-action"
+                      type="button"
+                      disabled
+                      aria-label={`${resource.title} chưa có trên máy chủ`}
+                      title="Tệp chưa được lưu trên máy chủ"
+                    >
+                      <Download size={18} />
+                    </button>
+                  )}
 
                   <button
                     className="admin-resource-delete"
                     type="button"
                     onClick={() => handleDeleteResource(resource)}
+                    disabled={!resource.available}
                     aria-label={`Xóa ${resource.title}`}
-                    title="Xóa học liệu"
+                    title={
+                      resource.available
+                        ? "Xóa học liệu"
+                        : "Không thể xóa mục chỉ lưu cục bộ trên production"
+                    }
                   >
                     <Trash2 size={18} />
                   </button>
@@ -1388,7 +1453,7 @@ function DashboardPage() {
             <span className="admin-eyebrow">TEACHER WORKSPACE</span>
             <h1>Không gian quản trị.</h1>
             <p>
-              Chào mừng trở lại với hệ thống quản lý Ms Dung Gallery.
+              Chào mừng trở lại với hệ thống quản lý Huỳnh Tấn Phát Gallery.
               Hãy chọn một khu vực để bắt đầu công việc của bạn.
             </p>
           </div>
@@ -1504,9 +1569,9 @@ function DashboardPage() {
 
       <aside className={`admin-sidebar ${mobileMenu ? "open" : ""}`}>
         <Link className="admin-brand" to="/" aria-label="Về trang chủ">
-          <div className="admin-brand-mark">MD</div>
+          <div className="admin-brand-mark">HTP</div>
           <div>
-            <strong>MS DUNG</strong>
+            <strong>HUỲNH TẤN PHÁT</strong>
             <span>GALLERY ADMIN</span>
           </div>
         </Link>
@@ -1554,7 +1619,7 @@ function DashboardPage() {
       <div className="admin-main">
         <header className="admin-topbar">
           <div>
-            <span>MS DUNG GALLERY</span>
+            <span>HUỲNH TẤN PHÁT GALLERY</span>
             <p>{currentPage?.label || "Trang chủ"}</p>
           </div>
 
@@ -1572,7 +1637,7 @@ function DashboardPage() {
         </div>
 
         <footer className="admin-footer">
-          MS DUNG GALLERY
+          HUỲNH TẤN PHÁT GALLERY
           <span>ART · CREATIVITY · EDUCATION</span>
         </footer>
       </div>

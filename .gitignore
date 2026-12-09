@@ -35,3 +35,6 @@ coverage/
 *.sqlite
 *.db
 backend/data/
+
+# Teacher uploads and private local files
+backend/uploads/

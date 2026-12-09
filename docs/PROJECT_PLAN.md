@@ -1,8 +1,14 @@
-# PROJECT PLAN — MS DUNG GALLERY
+# PROJECT PLAN — HUỲNH TẤN PHÁT GALLERY
+
+> This document records the original project scope. The current implementation
+> has since evolved: it uses Supabase PostgreSQL/Storage, teacher-only login,
+> and a Dashboard. For the live behavior and deployment configuration, refer
+> to the code and the current README rather than treating initial-phase items
+> below as completed implementation details.
 
 ## 1. PROJECT INFORMATION
 
-Project name: Ms Dung Gallery
+Project name: Huỳnh Tấn Phát Gallery
 
 Project type: Student Art Exhibition Website
 
@@ -30,9 +36,10 @@ The project consists of three main frontend pages and a minimal authentication b
 
 ### Authentication
 
-1. Register
-2. Login
-3. Logout
+1. Teacher login
+2. Logout
+
+Public registration is disabled in the current backend.
 
 Do not add unnecessary features outside this scope without user approval.
 
@@ -261,7 +268,7 @@ Do not implement unnecessary account management features.
 ### Database
 
 - PostgreSQL.
-- Prisma ORM.
+- Supabase PostgreSQL and Storage.
 
 ### Authentication
 
@@ -344,10 +351,9 @@ Requirements:
 ### Phase 2 — Backend
 
 - Configure Express.
-- Configure PostgreSQL.
-- Configure Prisma.
-- Design user database model.
-- Implement registration.
+- Connect to Supabase PostgreSQL and Storage.
+- Configure PostgreSQL-backed session storage.
+- Provision teacher accounts through the approved administrative process.
 - Implement login.
 - Implement logout.
 - Test authentication APIs.

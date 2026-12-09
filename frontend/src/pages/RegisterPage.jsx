@@ -6,7 +6,7 @@ import { artworks } from "../data/artworks";
 import "../styles/Auth.css";
 import "./RegisterPage.css";
 
-const API_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -79,7 +79,7 @@ function RegisterPage() {
       <div className="auth-background-overlay" />
 
       <Link to="/" className="auth-brand">
-        MS DUNG GALLERY
+        HUỲNH TẤN PHÁT GALLERY
       </Link>
 
       <section className="auth-card">
@@ -199,7 +199,7 @@ function RegisterPage() {
         </div>
 
         <div className="auth-footer">
-          MS DUNG GALLERY
+          HUỲNH TẤN PHÁT GALLERY
         </div>
       </section>
 

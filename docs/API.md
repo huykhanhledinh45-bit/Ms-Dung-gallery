@@ -1,4 +1,4 @@
-# API DOCUMENTATION — MS DUNG GALLERY
+# API DOCUMENTATION — HUỲNH TẤN PHÁT GALLERY
 
 ## 1. GENERAL INFORMATION
 
@@ -10,37 +10,20 @@ Data format: JSON
 
 Development base URL:
 
-`http://localhost:3000/api`
+`http://localhost:5000/api`
 
-All API responses must use a consistent JSON structure.
+Responses vary by endpoint and commonly use `{ user }`, `{ artworks }`,
+`{ themes }`, `{ resources }`, or `{ message }`. Errors commonly use
+`{ message }`.
 
-### Success response
-
-```json
-{
-  "success": true,
-  "message": "Request completed successfully",
-  "data": {}
-}
-```
-
-### Error response
-
-```json
-{
-  "success": false,
-  "message": "An error occurred",
-  "errors": []
-}
-```
-
-Use appropriate HTTP status codes.
+Health check: `GET /api/health` (returns HTTP 200 when PostgreSQL is reachable,
+otherwise HTTP 503).
 
 ---
 
 ## 2. AUTHENTICATION API
 
-Authentication is the only user-account functionality in the initial project scope.
+Authentication is for teacher accounts. Public registration is disabled.
 
 ### 2.1 Register
 
@@ -50,39 +33,11 @@ Endpoint:
 
 `/api/auth/register`
 
-Purpose:
+Public registration is disabled in the current backend.
 
-Create a new user account.
-
-Request body:
-
-```json
-{
-  "fullName": "Nguyen Van A",
-  "email": "student@example.com",
-  "password": "ExamplePassword123"
-}
-```
-
-Validation:
-
-- fullName is required.
-- email must be valid.
-- email must be unique.
-- password must meet the configured security requirements.
-- Password confirmation must be checked by the frontend and must match the password.
-
-Success:
-
-HTTP 201
-
-Return the created user without passwordHash.
-
-Possible errors:
-
-- 400: Invalid input.
-- 409: Email already exists.
-- 500: Internal server error.
+The endpoint returns HTTP 403. Teacher accounts must be provisioned through
+the approved administrative process; do not enable public registration
+without explicit approval.
 
 ---
 
@@ -102,8 +57,9 @@ Request body:
 
 ```json
 {
-  "email": "student@example.com",
-  "password": "ExamplePassword123"
+  "email": "teacher@example.com",
+  "password": "••••••••",
+  "rememberMe": false
 }
 ```
 
@@ -175,11 +131,11 @@ Example:
 
 ```json
 {
-  "success": true,
-  "data": {
-    "id": "user-id",
-    "fullName": "Nguyen Van A",
-    "email": "student@example.com"
+  "user": {
+    "id": "teacher-id",
+    "name": "Teacher",
+    "email": "teacher@example.com",
+    "role": "teacher"
   }
 }
 ```
@@ -192,7 +148,7 @@ HTTP 401.
 
 ## 3. ARTWORK API
 
-These endpoints provide artwork data for the homepage and gallery.
+These endpoints provide artwork data and teacher-only artwork management.
 
 ### 3.1 Get Artworks
 
@@ -208,57 +164,16 @@ Retrieve artwork collections.
 
 Optional query parameters:
 
-- themeId
-- limit
-- page
+- `themeId`
+- `search`
 
 Example:
 
-`/api/artworks?limit=12&page=1`
+`/api/artworks?themeId=fashion&search=hoa`
 
-Success:
+Success response: HTTP 200 with an `artworks` array.
 
-HTTP 200
-
-Example:
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "artwork-id",
-      "title": "The Beauty of Nature",
-      "description": "A student artwork.",
-      "imageUrl": "/images/artwork-01.jpg",
-      "artistName": "Student Artist",
-      "themeId": "theme-id"
-    }
-  ]
-}
-```
-
-### 3.2 Get Featured Artworks
-
-Method: GET
-
-Endpoint:
-
-`/api/artworks/featured`
-
-Purpose:
-
-Retrieve exactly three featured artworks for the homepage.
-
-Success:
-
-HTTP 200
-
-The backend must return no more than three featured artworks.
-
-If fewer than three authentic artworks are available, return the available number rather than inventing submissions.
-
-### 3.3 Get Artwork Details
+### 3.2 Get Artwork Details
 
 Method: GET
 
@@ -270,14 +185,23 @@ Purpose:
 
 Retrieve one artwork by its ID.
 
-Success:
-
-HTTP 200
+Success: HTTP 200 with an `artwork` object. Artwork IDs are numeric.
 
 Possible errors:
 
+- 400: Invalid artwork ID.
 - 404: Artwork not found.
-- 500: Internal server error.
+
+### 3.3 Create, update, and delete artwork
+
+Methods: POST, PUT, DELETE
+
+Endpoints: `/api/artworks` and `/api/artworks/:id`
+
+Teacher session required. Create and update requests use multipart form data;
+the image field is `image`. Accepted formats are JPEG, PNG, WEBP, and GIF,
+with an 8 MB maximum image size. Text fields are `title`, `author`, and
+`themeId`.
 
 ---
 
@@ -303,52 +227,26 @@ Example:
 
 ```json
 {
-  "success": true,
-  "data": [
+  "themes": [
     {
-      "id": "theme-01",
-      "name": "Nature",
-      "description": "Artwork inspired by nature.",
-      "coverImage": "/images/nature.jpg"
+      "id": "fashion",
+      "name": "Thiết kế thời trang",
+      "subtitle": "Fashion design",
+      "artworkCount": 0
     }
   ]
 }
 ```
 
-### 4.2 Get Featured Themes
+### 4.2 Create, update, and delete themes
 
-Method: GET
+Methods: POST, PUT, DELETE
 
-Endpoint:
+Endpoints: `/api/themes` and `/api/themes/:id`
 
-`/api/themes/featured`
-
-Purpose:
-
-Retrieve exactly three featured themes for the homepage.
-
-Return available themes without fabricating records.
-
-### 4.3 Get Theme Details
-
-Method: GET
-
-Endpoint:
-
-`/api/themes/:id`
-
-Purpose:
-
-Retrieve a theme and its associated artworks.
-
-Success:
-
-HTTP 200
-
-Possible errors:
-
-- 404: Theme not found.
-- 500: Internal server error.
+Teacher session required. Create/update bodies contain `name` and `subtitle`.
+The backend derives the theme ID when creating a theme. A theme with artworks
+cannot be deleted.
 
 ---
 
@@ -358,7 +256,7 @@ These endpoints manage private teaching materials in the Dashboard. Every
 endpoint requires an authenticated teacher session.
 
 Supported uploads: DOC, DOCX, XLS, XLSX, PPT, PPTX, PDF, JPG, JPEG, JFIF,
-PNG, WEBP, GIF, and MP4. Maximum file size: 512 MB.
+PNG, WEBP, GIF, and MP4. Maximum file size: 50 MB.
 
 ### 5.1 List Resources
 
@@ -402,17 +300,17 @@ Success: HTTP 200. The resource file and its metadata are removed.
 
 ---
 
-## 6. AUTHENTICATION REQUIREMENTS
+## 6. AUTHENTICATION AND SECURITY NOTES
 
-- Registration and login must validate data on the server.
+- Login validates data on the server; registration currently returns HTTP 403.
 - Passwords must be hashed with bcrypt.
 - Use HTTP-only cookies for browser authentication.
 - Use secure cookie settings in production.
-- Implement appropriate CSRF protection.
 - Restrict CORS to the configured frontend origin.
 - Never expose password hashes.
 - Never expose session secrets.
 - Logout must invalidate the session.
+- CSRF protections beyond SameSite cookie settings have not been verified.
 
 Public artwork and theme endpoints do not require authentication.
 
@@ -439,9 +337,9 @@ Do not expose internal stack traces or database errors to public clients in prod
 
 ## 8. FRONTEND INTEGRATION
 
-All API requests must go through the centralized frontend API service.
-
-Requirements:
+The frontend currently configures the API origin through `VITE_API_URL` in
+the Navbar, Login, and Register flows. Local development falls back to
+`http://localhost:5000`; do not assume there is a shared API service.
 
 - Use the configured API base URL.
 - Include credentials when using cookie authentication.

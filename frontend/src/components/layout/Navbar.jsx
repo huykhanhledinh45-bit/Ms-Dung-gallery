@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import "./Navbar.css";
 import schoolLogo from "../../assets/images/school-logo.png";
 
-const API_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -15,28 +15,30 @@ function Navbar() {
 
   const accountRef = useRef(null);
 
-  async function checkUser() {
-    try {
-      const response = await fetch(`${API_URL}/api/auth/me`, {
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        setUser(null);
-        return;
-      }
-
-      const data = await response.json();
-      setUser(data.user || data);
-    } catch (error) {
-      console.error("Không thể kiểm tra tài khoản:", error);
-      setUser(null);
-    } finally {
-      setChecking(false);
-    }
-  }
-
   useEffect(() => {
+    let active = true;
+
+    function checkUser() {
+      fetch(`${API_URL}/api/auth/me`, {
+        credentials: "include",
+      })
+        .then(async (response) => {
+          if (!response.ok) return null;
+          const data = await response.json();
+          return data.user || data;
+        })
+        .then((currentUser) => {
+          if (active) setUser(currentUser);
+        })
+        .catch((error) => {
+          console.error("Không thể kiểm tra tài khoản:", error);
+          if (active) setUser(null);
+        })
+        .finally(() => {
+          if (active) setChecking(false);
+        });
+    }
+
     checkUser();
 
     function handleAuthChanged() {
@@ -46,6 +48,7 @@ function Navbar() {
     window.addEventListener("auth-changed", handleAuthChanged);
 
     return () => {
+      active = false;
       window.removeEventListener("auth-changed", handleAuthChanged);
     };
   }, []);
@@ -109,7 +112,7 @@ function Navbar() {
             className="navbar-brand-logo"
           />
 
-          <span>Ms Dung Gallery</span>
+          <span>HUỲNH TẤN PHÁT GALLERY</span>
         </Link>
 
         <nav className="navbar-right">

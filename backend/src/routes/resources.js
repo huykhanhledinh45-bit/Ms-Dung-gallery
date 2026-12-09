@@ -1,22 +1,23 @@
+
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs");
 const crypto = require("crypto");
 
-const db = require("../config/database");
+const supabase = require("../config/supabase");
 const requireTeacher = require("../middleware/requireTeacher");
+const deleteResourceSafely = require("../services/deleteResourceSafely");
 
 const router = express.Router();
-const uploadDirectory = path.resolve(__dirname, "../../uploads/resources");
 
-fs.mkdirSync(uploadDirectory, { recursive: true });
+const BUCKET = "resources";
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const SIGNED_URL_SECONDS = 60 * 10;
 
 const supportedTypes = {
   ".doc": { mimeType: "application/msword", type: "document" },
   ".docx": {
-    mimeType:
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     type: "document",
   },
   ".xls": { mimeType: "application/vnd.ms-excel", type: "document" },
@@ -26,8 +27,7 @@ const supportedTypes = {
   },
   ".ppt": { mimeType: "application/vnd.ms-powerpoint", type: "document" },
   ".pptx": {
-    mimeType:
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     type: "document",
   },
   ".pdf": { mimeType: "application/pdf", type: "pdf" },
@@ -40,19 +40,12 @@ const supportedTypes = {
   ".mp4": { mimeType: "video/mp4", type: "video" },
 };
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, callback) => callback(null, uploadDirectory),
-  filename: (_req, file, callback) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    callback(null, `${crypto.randomUUID()}${extension}`);
-  },
-});
-
 const upload = multer({
-  storage,
-  limits: { fileSize: 512 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (_req, file, callback) => {
     const extension = path.extname(file.originalname).toLowerCase();
+
     if (!supportedTypes[extension]) {
       return callback(
         new Error("Định dạng tệp chưa được hỗ trợ cho học liệu."),
@@ -69,8 +62,9 @@ function handleUpload(req, res, next) {
 
     return res.status(400).json({
       message:
-        error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE"
-          ? "Tệp học liệu không được vượt quá 512MB."
+        error instanceof multer.MulterError &&
+        error.code === "LIMIT_FILE_SIZE"
+          ? "Tệp học liệu không được vượt quá 50MB."
           : error.message,
     });
   });
@@ -90,189 +84,254 @@ function formatResource(resource) {
     schoolClass: resource.school_class,
     extension,
     type: supportedType?.type || "other",
-    url: `/api/resources/${resource.id}/file`,
-    downloadUrl: `/api/resources/${resource.id}/file?download=1`,
+    available: Boolean(resource.storage_path),
+    url: resource.storage_path
+      ? `/api/resources/${resource.id}/file`
+      : null,
+    downloadUrl: resource.storage_path
+      ? `/api/resources/${resource.id}/file?download=1`
+      : null,
     createdAt: resource.created_at,
   };
 }
 
-function getResourceFilePath(resource) {
-  const candidate = path.resolve(uploadDirectory, resource.relative_path);
-  const relative = path.relative(uploadDirectory, candidate);
-
-  if (
-    !relative ||
-    relative.startsWith(`..${path.sep}`) ||
-    relative === ".." ||
-    path.isAbsolute(relative)
-  ) {
-    return null;
-  }
-
-  try {
-    const realPath = fs.realpathSync(candidate);
-    const realRelative = path.relative(uploadDirectory, realPath);
-    if (
-      realRelative.startsWith(`..${path.sep}`) ||
-      realRelative === ".." ||
-      path.isAbsolute(realRelative)
-    ) {
-      return null;
-    }
-    return realPath;
-  } catch {
-    return null;
-  }
-}
-
-function findResource(id) {
+async function findResource(id) {
   const resourceId = Number(id);
-  if (!Number.isInteger(resourceId) || resourceId <= 0) return null;
 
-  return db.prepare(`
-    SELECT
-      id,
-      title,
-      original_name,
-      relative_path,
-      mime_type,
-      size_bytes,
-      school_class,
-      created_at
-    FROM resources
-    WHERE id = ?
-  `).get(resourceId);
+  if (!Number.isInteger(resourceId) || resourceId <= 0) {
+    return null;
+  }
+
+  const { data, error } = await supabase
+    .from("resources")
+    .select("*")
+    .eq("id", resourceId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
 }
 
-router.get("/", requireTeacher, (_req, res) => {
-  const resources = db.prepare(`
-    SELECT
-      id,
-      title,
-      original_name,
-      relative_path,
-      mime_type,
-      size_bytes,
-      school_class,
-      created_at
-    FROM resources
-    ORDER BY created_at DESC, id DESC
-  `).all();
+async function getSignedUrl(resource, download = false) {
+  if (!resource.storage_path) return null;
 
-  res.json({ resources: resources.map(formatResource) });
-});
+  const options = download
+    ? { download: resource.original_name }
+    : { download: false };
 
-router.post("/", requireTeacher, handleUpload, (req, res) => {
-  const title =
-    typeof req.body.title === "string" ? req.body.title.trim() : "";
-  const schoolClass =
-    typeof req.body.schoolClass === "string" ? req.body.schoolClass.trim() : "";
-
-  if (!req.file) {
-    return res.status(400).json({ message: "Vui lòng chọn tệp học liệu." });
-  }
-
-  if (!title || title.length > 150) {
-    fs.unlinkSync(req.file.path);
-    return res.status(400).json({
-      message: "Tên học liệu không được để trống hoặc vượt quá 150 ký tự.",
-    });
-  }
-
-  if (schoolClass && !["6", "7", "8", "9"].includes(schoolClass)) {
-    fs.unlinkSync(req.file.path);
-    return res.status(400).json({ message: "Khối lớp không hợp lệ." });
-  }
-
-  const extension = path.extname(req.file.originalname).toLowerCase();
-  const type = supportedTypes[extension];
-  const relativePath = path.relative(uploadDirectory, req.file.path);
-
-  try {
-    const result = db.prepare(`
-      INSERT INTO resources (
-        title,
-        original_name,
-        relative_path,
-        mime_type,
-        size_bytes,
-        school_class
-      )
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(
-      title,
-      req.file.originalname,
-      relativePath,
-      type.mimeType,
-      req.file.size,
-      schoolClass,
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(
+      resource.storage_path,
+      SIGNED_URL_SECONDS,
+      options,
     );
 
-    res.status(201).json({
-      message: "Thêm học liệu thành công.",
-      resource: formatResource(findResource(result.lastInsertRowid)),
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+router.get("/", requireTeacher, async (_req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("resources")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+
+    if (error) throw error;
+
+    return res.json({
+      resources: (data || []).map(formatResource),
     });
   } catch (error) {
-    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
-    throw error;
-  }
-});
-
-router.get("/:id/file", requireTeacher, (req, res, next) => {
-  const resource = findResource(req.params.id);
-  if (!resource) {
-    return res.status(404).json({ message: "Không tìm thấy học liệu." });
-  }
-
-  const filePath = getResourceFilePath(resource);
-  if (!filePath) {
-    return res.status(404).json({ message: "Không tìm thấy tệp học liệu." });
-  }
-
-  const isDownload = req.query.download === "1";
-  const canPreview =
-    resource.mime_type === "application/pdf" ||
-    resource.mime_type.startsWith("image/");
-
-  if (isDownload || !canPreview) {
-    return res.download(filePath, resource.original_name, (error) => {
-      if (error && !res.headersSent) next(error);
+    console.error("Failed to get teacher resources:", error);
+    return res.status(500).json({
+      message: "Không thể tải danh sách học liệu.",
     });
   }
-
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader(
-    "Content-Disposition",
-    `inline; filename*=UTF-8''${encodeURIComponent(resource.original_name)}`,
-  );
-  res.type(resource.mime_type);
-  return res.sendFile(filePath, (error) => {
-    if (error && !res.headersSent) next(error);
-  });
 });
 
-router.delete("/:id", requireTeacher, (req, res) => {
-  const resource = findResource(req.params.id);
-  if (!resource) {
-    return res.status(404).json({ message: "Không tìm thấy học liệu." });
-  }
-
-  const filePath = getResourceFilePath(resource);
-  if (!filePath) {
-    return res.status(404).json({ message: "Không tìm thấy tệp học liệu." });
-  }
+router.post("/", requireTeacher, handleUpload, async (req, res) => {
+  let uploadedPath = null;
 
   try {
-    fs.unlinkSync(filePath);
-    db.prepare("DELETE FROM resources WHERE id = ?").run(resource.id);
+    const title =
+      typeof req.body.title === "string" ? req.body.title.trim() : "";
+
+    const schoolClass =
+      typeof req.body.schoolClass === "string"
+        ? req.body.schoolClass.trim()
+        : "";
+
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Vui lòng chọn tệp học liệu.",
+      });
+    }
+
+    if (!title || title.length > 150) {
+      return res.status(400).json({
+        message: "Tên học liệu không được để trống hoặc vượt quá 150 ký tự.",
+      });
+    }
+
+    if (schoolClass && !["6", "7", "8", "9"].includes(schoolClass)) {
+      return res.status(400).json({
+        message: "Khối lớp không hợp lệ.",
+      });
+    }
+
+    const extension = path.extname(req.file.originalname).toLowerCase();
+    const type = supportedTypes[extension];
+
+    const safeName = path
+      .basename(req.file.originalname, extension)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9_-]/g, "-")
+      .replace(/-+/g, "-")
+      .slice(0, 80);
+
+    uploadedPath = `resources/${crypto.randomUUID()}-${safeName}${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET)
+      .upload(uploadedPath, req.file.buffer, {
+        contentType: type.mimeType,
+        upsert: false,
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: inserted, error: insertError } = await supabase
+      .from("resources")
+      .insert({
+        title,
+        original_name: req.file.originalname,
+        relative_path: uploadedPath,
+        mime_type: type.mimeType,
+        size_bytes: req.file.size,
+        school_class: schoolClass || null,
+        storage_path: uploadedPath,
+      })
+      .select("*")
+      .single();
+
+    if (insertError) throw insertError;
+
+    return res.status(201).json({
+      message: "Thêm học liệu thành công.",
+      resource: formatResource(inserted),
+    });
+  } catch (error) {
+    if (uploadedPath) {
+      await supabase.storage.from(BUCKET).remove([uploadedPath]);
+    }
+
+    console.error("Failed to upload teacher resource:", error);
+
+    return res.status(500).json({
+      message: "Không thể thêm học liệu. Vui lòng thử lại.",
+    });
+  }
+});
+
+router.get("/:id/file", requireTeacher, async (req, res) => {
+  try {
+    const resource = await findResource(req.params.id);
+
+    if (!resource) {
+      return res.status(404).json({
+        message: "Không tìm thấy học liệu.",
+      });
+    }
+
+    if (!resource.storage_path) {
+      return res.status(404).json({
+        message: "Tệp này chưa được tải lên bộ lưu trữ.",
+      });
+    }
+
+    const isDownload = req.query.download === "1";
+    const canPreview =
+      resource.mime_type === "application/pdf" ||
+      resource.mime_type.startsWith("image/");
+
+    const signedUrl = await getSignedUrl(
+      resource,
+      isDownload || !canPreview,
+    );
+
+    if (!signedUrl) {
+      return res.status(404).json({
+        message: "Không tìm thấy tệp học liệu.",
+      });
+    }
+
+    return res.redirect(302, signedUrl);
+  } catch (error) {
+    console.error("Failed to access teacher resource:", error);
+
+    return res.status(500).json({
+      message: "Không thể mở học liệu. Vui lòng thử lại.",
+    });
+  }
+});
+
+router.delete("/:id", requireTeacher, async (req, res) => {
+  try {
+    const resource = await findResource(req.params.id);
+
+    if (!resource) {
+      return res.status(404).json({
+        message: "Không tìm thấy học liệu.",
+      });
+    }
+
+    if (!resource.storage_path) {
+      return res.status(404).json({
+        message: "Tệp chưa có trên bộ lưu trữ nên không thể xóa.",
+      });
+    }
+
+    const result = await deleteResourceSafely(supabase, resource);
+
+    if (!result.ok) {
+      if (result.stage === "metadata") {
+        console.error("Failed to delete teacher resource metadata:", result.error);
+        return res.status(500).json({
+          message: "Không thể xóa thông tin học liệu. Tệp vẫn được giữ nguyên.",
+        });
+      }
+
+      if (result.stage === "missing") {
+        return res.status(404).json({
+          message: "Học liệu đã được xóa hoặc không còn tồn tại.",
+        });
+      }
+
+      console.error("Failed to delete teacher resource from Storage:", result.storageError);
+
+      if (result.restoreError) {
+        console.error("Failed to restore teacher resource metadata:", result.restoreError);
+      }
+
+      return res.status(500).json({
+        message: "Không thể hoàn tất xóa học liệu. Vui lòng kiểm tra trạng thái trước khi thử lại.",
+      });
+    }
+
+    return res.json({
+      message: "Xóa học liệu thành công.",
+    });
   } catch (error) {
     console.error("Failed to delete teacher resource:", error);
+
     return res.status(500).json({
       message: "Không thể xóa học liệu. Vui lòng thử lại.",
     });
   }
-
-  return res.json({ message: "Xóa học liệu thành công." });
 });
 
 module.exports = router;

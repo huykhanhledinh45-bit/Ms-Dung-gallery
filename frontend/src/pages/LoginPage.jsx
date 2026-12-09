@@ -6,12 +6,13 @@ import { artworks } from "../data/artworks";
 import "../styles/Auth.css";
 import "./LoginPage.css";
 
-const API_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -30,7 +31,7 @@ function LoginPage() {
           "Content-Type": "application/json",
         },
         credentials: "include",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, rememberMe }),
       });
 
       const data = await response.json();
@@ -63,7 +64,7 @@ function LoginPage() {
       <div className="auth-background-overlay" />
 
       <Link to="/" className="auth-brand">
-        MS DUNG GALLERY
+        HUỲNH TẤN PHÁT GALLERY
       </Link>
 
       <section className="auth-card">
@@ -131,7 +132,11 @@ function LoginPage() {
 
           <div className="auth-options">
             <label className="auth-checkbox">
-              <input type="checkbox" />
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+              />
               <span>Ghi nhớ đăng nhập</span>
             </label>
 
@@ -156,7 +161,7 @@ function LoginPage() {
         </div>
 
         <div className="auth-footer">
-          MS DUNG GALLERY
+          HUỲNH TẤN PHÁT GALLERY
         </div>
       </section>
 

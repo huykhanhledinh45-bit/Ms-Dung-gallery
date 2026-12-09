@@ -1,14 +1,15 @@
 
 require("dotenv").config();
-const themeRoutes = require("./routes/themes");
+
 const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
-const SQLiteStore = require("connect-sqlite3")(session);
+const PgSession = require("connect-pg-simple")(session);
 const path = require("path");
-const bcrypt = require("bcryptjs");
 
-const db = require("./config/database");
+const pool = require("./config/postgres");
+
+const themeRoutes = require("./routes/themes");
 const authRoutes = require("./routes/auth");
 const artworkRoutes = require("./routes/artworks");
 const resourceRoutes = require("./routes/resources");
@@ -16,52 +17,15 @@ const resourceRoutes = require("./routes/resources");
 const app = express();
 
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const CLIENT_URLS = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Kiểm tra cấu hình
 if (!process.env.SESSION_SECRET) {
   throw new Error("Thiếu SESSION_SECRET trong file .env");
 }
-
-if (!process.env.TEACHER_EMAIL || !process.env.TEACHER_PASSWORD) {
-  throw new Error("Thiếu TEACHER_EMAIL hoặc TEACHER_PASSWORD trong file .env");
-}
-
-// Tạo tài khoản giáo viên ban đầu
-function initializeTeacherAccount() {
-  const email = process.env.TEACHER_EMAIL.trim().toLowerCase();
-  const password = process.env.TEACHER_PASSWORD;
-
-  if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
-    throw new Error("Mật khẩu giáo viên phải từ 8 ký tự và không vượt quá 72 byte.");
-  }
-
-  const existingUser = db.prepare(
-    "SELECT id FROM users WHERE email = ?"
-  ).get(email);
-
-  if (existingUser) {
-    db.prepare(`
-      UPDATE users
-      SET name = ?, role = 'teacher'
-      WHERE id = ?
-    `).run("Dung", existingUser.id);
-
-    console.log("Tài khoản giáo viên Dung đã tồn tại.");
-    return;
-  }
-
-  const passwordHash = bcrypt.hashSync(password, 12);
-
-  db.prepare(`
-    INSERT INTO users (name, email, password_hash, role)
-    VALUES (?, ?, ?, 'teacher')
-  `).run("Dung", email, passwordHash);
-
-  console.log("Đã tạo tài khoản giáo viên Dung.");
-}
-
-initializeTeacherAccount();
 
 // Production
 if (process.env.NODE_ENV === "production") {
@@ -69,10 +33,14 @@ if (process.env.NODE_ENV === "production") {
 }
 
 // CORS
-app.use(cors({
-  origin: CLIENT_URL,
-  credentials: true
-}));
+app.use(
+  cors({
+    origin(origin, callback) {
+      callback(null, !origin || CLIENT_URLS.includes(origin));
+    },
+    credentials: true,
+  }),
+);
 
 // Đọc JSON
 app.use(express.json({ limit: "10kb" }));
@@ -83,7 +51,7 @@ app.use((req, res, next) => {
 
   if (
     origin &&
-    origin !== CLIENT_URL &&
+    !CLIENT_URLS.includes(origin) &&
     !["GET", "HEAD", "OPTIONS"].includes(req.method)
   ) {
     return res.status(403).json({
@@ -94,15 +62,15 @@ app.use((req, res, next) => {
   next();
 });
 
-// Session lưu trong SQLite
+// Session lưu trong PostgreSQL (Supabase)
 app.use(session({
   name: "gallery.sid",
 
-  store: new SQLiteStore({
-    db: "sessions.sqlite",
-    dir: path.join(__dirname, "../data"),
-    table: "sessions",
-    maxAge: 30 * 24 * 60 * 60 * 1000
+  store: new PgSession({
+    pool,
+    tableName: "user_sessions",
+    createTableIfMissing: false,
+    ttl: 30 * 24 * 60 * 60
   }),
 
   secret: process.env.SESSION_SECRET,
@@ -116,12 +84,23 @@ app.use(session({
   }
 }));
 
-// API kiểm tra Backend
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "OK",
-    message: "Ms Dung Gallery API is running."
-  });
+// API kiểm tra Backend và kết nối PostgreSQL
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+
+    return res.json({
+      status: "OK",
+      message: "Huỳnh Tấn Phát Gallery API is running.",
+    });
+  } catch (error) {
+    console.error("Backend health check failed:", error.message);
+
+    return res.status(503).json({
+      status: "ERROR",
+      message: "Dịch vụ hiện không khả dụng.",
+    });
+  }
 });
 
 // API đăng nhập, đăng xuất, kiểm tra tài khoản

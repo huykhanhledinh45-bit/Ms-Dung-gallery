@@ -1,0 +1,58 @@
+.school-intro-banner {
+  width: 100%;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-position: center;
+  background-size: cover;
+  color: #fffdf8;
+  text-align: center;
+  background-repeat: no-repeat;
+}
+
+.school-intro-banner__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.school-intro-banner__content h1 {
+  color: #fffdf8;
+  font-size: clamp(36px, 4.5vw, 56px);
+  font-weight: 500;
+  letter-spacing: -1.2px;
+  line-height: 1.1;
+}
+
+.school-intro-banner__content > p {
+  margin-top: 8px;
+  color: rgba(255, 253, 248, 0.9);
+  font-size: 12px;
+  letter-spacing: 0.35px;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .school-intro-banner {
+    height: 150px;
+    padding: 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .school-intro-banner {
+    padding: 16px;
+  }
+
+  .school-intro-banner__content h1 {
+    font-size: 36px;
+  }
+
+  .school-intro-banner__content > p {
+    font-size: 10px;
+  }
+}

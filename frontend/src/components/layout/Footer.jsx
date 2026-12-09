@@ -10,7 +10,7 @@ function Footer() {
           <div className="footer-logo">
             <img src={schoolLogo} alt="Logo trường Huỳnh Tấn Phát" />
 
-            <span>MS DUNG GALLERY</span>
+            <span>HUỲNH TẤN PHÁT GALLERY</span>
           </div>
 
           <p>
@@ -28,14 +28,14 @@ function Footer() {
 
         <div className="footer-info">
           <h3>VỀ CHÚNG TÔI</h3>
-          <p>MS DUNG GALLERY</p>
+          <p>HUỲNH TẤN PHÁT GALLERY</p>
           <p>Bảo tàng Nghệ thuật học đường</p>
           <p>Nơi lưu giữ những dấu ấn sáng tạo.</p>
         </div>
       </div>
 
       <div className="footer-bottom">
-        <p>© 2026 MS DUNG GALLERY</p>
+        <p>© 2026 HUỲNH TẤN PHÁT GALLERY</p>
         <span>Made with creativity and passion.</span>
       </div>
     </footer>
