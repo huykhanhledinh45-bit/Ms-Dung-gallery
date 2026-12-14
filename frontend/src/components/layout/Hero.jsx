@@ -1,6 +1,6 @@
-
 import { ArrowUpRight, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
+import heroArtwork from "../../assets/images/hero-artwork.jpg";
 import "./Hero.css";
 
 function Hero() {
@@ -12,7 +12,9 @@ function Hero() {
             <span className="hero-brand-dot"></span>
             HUỲNH TẤN PHÁT GALLERY
           </div>
-          <span className="hero-edition">KHÔNG GIAN NGHỆ THUẬT HỌC ĐƯỜNG · 2026</span>
+          <span className="hero-edition">
+            KHÔNG GIAN NGHỆ THUẬT HỌC ĐƯỜNG · 2026
+          </span>
         </div>
 
         <div className="hero-content">
@@ -36,9 +38,9 @@ function Hero() {
             </div>
 
             <p className="hero-description">
-              Khám phá những góc nhìn độc đáo và thế giới
-              sáng tạo đầy màu sắc qua các tác phẩm nghệ
-              thuật của học sinh trường THCS Huỳnh Tấn Phát.
+              Khám phá những góc nhìn độc đáo và thế giới sáng tạo đầy màu sắc
+              qua các tác phẩm nghệ thuật của học sinh trường THCS Huỳnh Tấn
+              Phát.
             </p>
 
             <div className="hero-actions">
@@ -76,7 +78,7 @@ function Hero() {
 
             <div className="hero-image-frame">
               <img
-                src="/src/assets/images/hero-artwork.jpg"
+                src={heroArtwork}
                 alt="Tác phẩm nghệ thuật tiêu biểu của học sinh"
               />
             </div>
